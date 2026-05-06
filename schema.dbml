@@ -1,0 +1,215 @@
+Project billing {
+  database_type: 'PostgreSQL'
+}
+
+// ENUMS
+
+Enum account_status {
+  active
+  blocked
+  closed
+}
+
+Enum subscription_status {
+  pending
+  active
+  suspended
+  terminated
+}
+
+Enum billing_cycle_status {
+  open
+  closing
+  closed
+}
+
+Enum invoice_status {
+  issued
+  paid
+  overdue
+  cancelled
+}
+
+Enum payment_status {
+  pending
+  succeeded
+  failed
+}
+
+Enum payment_method_type {
+  card
+  sbp
+  bank_transfer
+  cash
+}
+
+Enum service_category {
+  voice
+  sms
+  data
+  subscription
+  one_time
+}
+
+Enum rate_unit {
+  minute
+  second
+  sms
+  mb
+  gb
+  day
+  event
+}
+
+Enum client_group {
+  regular
+  vip
+  corporate
+  student
+  employee
+}
+
+// TABLES
+
+Table passports {
+  id bigserial [pk]
+  series varchar(8) [not null]
+  number varchar(16) [not null]
+
+  indexes {
+    (series, number) [unique]
+  }
+}
+
+Table sales {
+  id bigserial [pk]
+  client_group client_group [not null, unique]
+  discount_percent numeric(5,2) [not null]
+}
+
+Table customers {
+  id bigserial [pk]
+  passport_id bigint [not null, unique, ref: > passports.id]
+  display_name varchar(255) [not null]
+  client_group client_group [not null, default: 'regular', ref: > sales.client_group]
+}
+
+Table accounts {
+  id bigserial [pk]
+  customer_id bigint [not null, ref: > customers.id]
+  balance numeric(14,2) [not null, default: 0]
+  status account_status [not null, default: 'active']
+}
+
+Table payment_methods {
+  id bigserial [pk]
+  customer_id bigint [not null, ref: > customers.id]
+  method_type payment_method_type [not null]
+}
+
+Table payments {
+  id bigserial [pk]
+  account_id bigint [not null, ref: > accounts.id]
+  payment_method_id bigint [ref: > payment_methods.id]
+  amount numeric(14,2) [not null]
+  status payment_status [not null, default: 'pending']
+  paid_at timestamptz
+}
+
+Table msisdn_numbers {
+  id bigserial [pk]
+  msisdn varchar(16) [not null, unique]
+}
+
+Table msisdn_assignments {
+  id bigserial [pk]
+  msisdn_id bigint [not null, ref: > msisdn_numbers.id]
+  account_id bigint [not null, ref: > accounts.id]
+  assigned_at timestamptz [not null, default: `now()`]
+  released_at timestamptz
+}
+
+Table services {
+  id bigserial [pk]
+  category service_category [not null]
+  rate_unit rate_unit [not null]
+  name varchar(255) [not null, unique]
+}
+
+Table tariff_plans {
+  id bigserial [pk]
+  name varchar(255) [not null, unique]
+  monthly_fee numeric(14,2) [not null]
+}
+
+Table tariff_plan_services {
+  id bigserial [pk]
+  tariff_plan_id bigint [not null, ref: > tariff_plans.id]
+  service_id bigint [not null, ref: > services.id]
+  included_quantity numeric(14,4) [not null, default: 0]
+  price_per_unit numeric(14,4) [not null, default: 0]
+
+  indexes {
+    (tariff_plan_id, service_id) [unique]
+  }
+}
+
+Table subscriptions {
+  id bigserial [pk]
+  account_id bigint [not null, ref: > accounts.id]
+  tariff_plan_id bigint [not null, ref: > tariff_plans.id]
+  msisdn_id bigint [ref: > msisdn_numbers.id]
+  status subscription_status [not null, default: 'pending']
+  started_at timestamptz [not null, default: `now()`]
+  ended_at timestamptz
+}
+
+Table subscription_status_history {
+  id bigserial [pk]
+  subscription_id bigint [not null, ref: > subscriptions.id]
+  old_status subscription_status
+  new_status subscription_status [not null]
+  changed_at timestamptz [not null, default: `now()`]
+}
+
+Table billing_cycles {
+  id bigserial [pk]
+  account_id bigint [not null, ref: > accounts.id]
+  period_start date [not null]
+  period_end date [not null]
+  status billing_cycle_status [not null, default: 'open']
+}
+
+Table charges {
+  id bigserial [pk]
+  billing_cycle_id bigint [not null, ref: > billing_cycles.id]
+  subscription_id bigint [not null, ref: > subscriptions.id]
+  service_id bigint [ref: > services.id]
+  quantity numeric(14,4) [not null]
+  amount numeric(14,2) [not null]
+  charged_at timestamptz [not null, default: `now()`]
+}
+
+Table invoices {
+  id bigserial [pk]
+  billing_cycle_id bigint [not null, unique, ref: > billing_cycles.id]
+  total_amount numeric(14,2) [not null]
+  status invoice_status [not null, default: 'issued']
+  issued_at timestamptz [not null, default: `now()`]
+}
+
+Table invoice_items {
+  id bigserial [pk]
+  invoice_id bigint [not null, ref: > invoices.id]
+  charge_id bigint [ref: > charges.id]
+  quantity numeric(14,4) [not null]
+  amount numeric(14,2) [not null]
+}
+
+Table usage_events {
+  id bigserial [pk]
+  subscription_id bigint [not null, ref: > subscriptions.id]
+  service_id bigint [not null, ref: > services.id]
+  started_at timestamptz [not null]
+  quantity numeric(14,4) [not null]
+}
