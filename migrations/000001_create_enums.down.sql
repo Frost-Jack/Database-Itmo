@@ -1,0 +1,9 @@
+DROP TYPE IF EXISTS client_group;
+DROP TYPE IF EXISTS rate_unit;
+DROP TYPE IF EXISTS service_category;
+DROP TYPE IF EXISTS payment_method_type;
+DROP TYPE IF EXISTS payment_status;
+DROP TYPE IF EXISTS invoice_status;
+DROP TYPE IF EXISTS billing_cycle_status;
+DROP TYPE IF EXISTS subscription_status;
+DROP TYPE IF EXISTS account_status;

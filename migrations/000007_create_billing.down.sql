@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS invoice_items;
+DROP TABLE IF EXISTS invoices;
+DROP TABLE IF EXISTS charges;
+DROP TABLE IF EXISTS billing_cycles;
