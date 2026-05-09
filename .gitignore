@@ -1,5 +1,8 @@
 .env
 data/
+data/postgres/
+data/prometheus/
+data/grafana/
 __pycache__/
 *.pyc
 .venv/

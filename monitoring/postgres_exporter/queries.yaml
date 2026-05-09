@@ -1,0 +1,83 @@
+pg_stat_statements:
+  query: |
+    SELECT
+      pg_get_userbyid(s.userid) AS usename,
+      d.datname AS datname,
+      s.queryid AS queryid,
+      LEFT(s.query, 120) AS short_query,
+      s.calls AS calls,
+      s.total_exec_time / 1000.0 AS total_exec_seconds,
+      s.mean_exec_time / 1000.0 AS mean_exec_seconds,
+      s.rows AS rows,
+      s.shared_blks_hit AS shared_blks_hit,
+      s.shared_blks_read AS shared_blks_read
+    FROM pg_stat_statements s
+    JOIN pg_database d ON d.oid = s.dbid
+    WHERE d.datname NOT IN ('template0', 'template1')
+    ORDER BY s.mean_exec_time DESC
+    LIMIT 50
+  metrics:
+    - usename:
+        usage: LABEL
+        description: DB user that issued the query
+    - datname:
+        usage: LABEL
+        description: Database the query ran against
+    - queryid:
+        usage: LABEL
+        description: pg_stat_statements query identifier
+    - short_query:
+        usage: LABEL
+        description: First 120 characters of the normalized query text
+    - calls:
+        usage: COUNTER
+        description: Total number of executions
+    - total_exec_seconds:
+        usage: COUNTER
+        description: Cumulative execution time in seconds
+    - mean_exec_seconds:
+        usage: GAUGE
+        description: Mean execution time per call in seconds
+    - rows:
+        usage: COUNTER
+        description: Total number of rows returned or affected
+    - shared_blks_hit:
+        usage: COUNTER
+        description: Shared buffer hits
+    - shared_blks_read:
+        usage: COUNTER
+        description: Shared buffer reads from disk
+
+pg_table_size:
+  query: |
+    SELECT
+      schemaname AS schemaname,
+      relname AS relname,
+      pg_total_relation_size(format('%I.%I', schemaname, relname)::regclass) AS total_bytes,
+      pg_relation_size(format('%I.%I', schemaname, relname)::regclass) AS table_bytes,
+      pg_indexes_size(format('%I.%I', schemaname, relname)::regclass) AS index_bytes,
+      n_live_tup AS n_live_tup,
+      n_dead_tup AS n_dead_tup
+    FROM pg_stat_user_tables
+  metrics:
+    - schemaname:
+        usage: LABEL
+        description: Schema name
+    - relname:
+        usage: LABEL
+        description: Table name
+    - total_bytes:
+        usage: GAUGE
+        description: Total relation size (table + indexes + toast)
+    - table_bytes:
+        usage: GAUGE
+        description: Table heap size
+    - index_bytes:
+        usage: GAUGE
+        description: All indexes on the table size
+    - n_live_tup:
+        usage: GAUGE
+        description: Live tuples estimate
+    - n_dead_tup:
+        usage: GAUGE
+        description: Dead tuples estimate (vacuum candidates)
