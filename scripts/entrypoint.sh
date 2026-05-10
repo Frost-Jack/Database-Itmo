@@ -25,6 +25,27 @@ if [ "${exists}" != "1" ]; then
         -c "CREATE DATABASE ${POSTGRES_TEST_DB}"
 fi
 
+if [ -n "${MONITORING_USER:-}" ] && [ -n "${MONITORING_PASSWORD:-}" ]; then
+    echo "[entrypoint] ensuring monitoring role '${MONITORING_USER}' exists"
+    psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
+        -v ON_ERROR_STOP=1 <<SQL
+DO \$\$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${MONITORING_USER}') THEN
+        CREATE ROLE ${MONITORING_USER} LOGIN PASSWORD '${MONITORING_PASSWORD}';
+    ELSE
+        ALTER ROLE ${MONITORING_USER} WITH LOGIN PASSWORD '${MONITORING_PASSWORD}';
+    END IF;
+END
+\$\$;
+
+GRANT pg_monitor TO ${MONITORING_USER};
+GRANT CONNECT ON DATABASE ${POSTGRES_DB} TO ${MONITORING_USER};
+GRANT USAGE ON SCHEMA public TO ${MONITORING_USER};
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${MONITORING_USER};
+SQL
+fi
+
 export MIGRATE_DATABASE_URL="${TEST_DB_URL}"
 
 echo "[entrypoint] resetting test DB to a clean state"
@@ -39,6 +60,15 @@ seqwall staircase \
     --downgrade "bash /app/scripts/ci-down-one.sh {current_migration}"
 
 echo "[entrypoint] staircase passed, applying migrations to '${POSTGRES_DB}'"
+
+dirty_version=$(psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -tAc \
+    "SELECT version FROM schema_migrations WHERE dirty = true LIMIT 1" 2>/dev/null || true)
+if [ -n "${dirty_version:-}" ]; then
+    prev=$((dirty_version - 1))
+    echo "[entrypoint] WARNING: schema_migrations is dirty at version ${dirty_version}, forcing back to ${prev}"
+    migrate -path /app/migrations -database "${MAIN_DB_URL}" force "${prev}"
+fi
+
 if [ -n "${MIGRATION_VERSION:-}" ]; then
     echo "[entrypoint] MIGRATION_VERSION=${MIGRATION_VERSION}, using 'goto'"
     migrate -path /app/migrations -database "${MAIN_DB_URL}" goto "${MIGRATION_VERSION}"
@@ -46,5 +76,9 @@ else
     echo "[entrypoint] MIGRATION_VERSION not set, applying all migrations"
     migrate -path /app/migrations -database "${MAIN_DB_URL}" up
 fi
+
+echo "[entrypoint] ensuring pg_stat_statements extension"
+psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
+    -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"
 
 echo "[entrypoint] done."

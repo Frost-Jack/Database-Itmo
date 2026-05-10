@@ -1,0 +1,461 @@
+{
+  "uid": "postgres-overview",
+  "title": "PostgreSQL - Billing Overview",
+  "tags": ["postgresql", "billing"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {"text": "Prometheus", "value": "prometheus"},
+        "hide": 0
+      },
+      {
+        "name": "datname",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "${datasource}"},
+        "query": "label_values(pg_database_size_bytes, datname)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "regex": "/^(?!template[01]$).*$/",
+        "current": {"text": "All", "value": "$__all"},
+        "label": "Database"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "PostgreSQL Up",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 1},
+      "targets": [{"refId": "A", "expr": "pg_up"}],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        }
+      },
+      "options": {"colorMode": "background", "graphMode": "none", "textMode": "value", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Connections",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 4, "w": 5, "x": 4, "y": 1},
+      "targets": [{"refId": "A", "expr": "sum(pg_stat_activity_count{state=\"active\"})"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 50}, {"color": "red", "value": 100}]},
+          "color": {"mode": "thresholds"}
+        }
+      },
+      "options": {"colorMode": "value", "graphMode": "area", "textMode": "value", "reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 4,
+      "type": "gauge",
+      "title": "Cache Hit Ratio",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 4, "w": 5, "x": 9, "y": 1},
+      "targets": [{
+        "refId": "A",
+        "expr": "sum(rate(pg_stat_database_blks_hit{datname=~\"$datname\"}[5m])) / (sum(rate(pg_stat_database_blks_hit{datname=~\"$datname\"}[5m])) + sum(rate(pg_stat_database_blks_read{datname=~\"$datname\"}[5m]))) * 100"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 90}, {"color": "green", "value": 98}]}
+        }
+      },
+      "options": {"showThresholdLabels": false, "showThresholdMarkers": true}
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Database Size",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 4, "w": 5, "x": 14, "y": 1},
+      "targets": [{"refId": "A", "expr": "sum(pg_database_size_bytes{datname=~\"$datname\"})"}],
+      "fieldConfig": {
+        "defaults": {"unit": "bytes", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}}
+      },
+      "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Longest TX (sec)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 4, "w": 5, "x": 19, "y": 1},
+      "targets": [{"refId": "A", "expr": "max(pg_stat_activity_max_tx_duration{datname=~\"$datname\"})"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 30}, {"color": "red", "value": 120}]},
+          "color": {"mode": "thresholds"}
+        }
+      },
+      "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Connections",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 5}
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Connections by state",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [{
+        "refId": "A",
+        "expr": "sum by (state) (pg_stat_activity_count{datname=~\"$datname\"})",
+        "legendFormat": "{{state}}"
+      }],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 30, "stacking": {"mode": "normal"}}, "unit": "short"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "max"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Connections vs max_connections",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "targets": [
+        {"refId": "A", "expr": "sum(pg_stat_activity_count{datname=~\"$datname\"})", "legendFormat": "current connections"},
+        {"refId": "B", "expr": "pg_settings_max_connections", "legendFormat": "max_connections"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "short"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "Transactions & Errors",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 14}
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Transactions / sec",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 15},
+      "targets": [
+        {"refId": "A", "expr": "sum by (datname) (rate(pg_stat_database_xact_commit{datname=~\"$datname\"}[1m]))", "legendFormat": "commit / {{datname}}"},
+        {"refId": "B", "expr": "sum by (datname) (rate(pg_stat_database_xact_rollback{datname=~\"$datname\"}[1m]))", "legendFormat": "rollback / {{datname}}"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "ops"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "max", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Deadlocks & Conflicts (rate)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 15},
+      "targets": [
+        {"refId": "A", "expr": "sum by (datname) (rate(pg_stat_database_deadlocks{datname=~\"$datname\"}[5m]))", "legendFormat": "deadlocks / {{datname}}"},
+        {"refId": "B", "expr": "sum by (datname) (rate(pg_stat_database_conflicts{datname=~\"$datname\"}[5m]))", "legendFormat": "conflicts / {{datname}}"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 30}, "unit": "ops"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "max"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "Tuple Activity",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 23}
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Rows Returned vs Fetched",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(pg_stat_database_tup_returned{datname=~\"$datname\"}[1m]))", "legendFormat": "returned"},
+        {"refId": "B", "expr": "sum(rate(pg_stat_database_tup_fetched{datname=~\"$datname\"}[1m]))", "legendFormat": "fetched"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "rps"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Rows Inserted / Updated / Deleted",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(pg_stat_database_tup_inserted{datname=~\"$datname\"}[1m]))", "legendFormat": "inserted"},
+        {"refId": "B", "expr": "sum(rate(pg_stat_database_tup_updated{datname=~\"$datname\"}[1m]))", "legendFormat": "updated"},
+        {"refId": "C", "expr": "sum(rate(pg_stat_database_tup_deleted{datname=~\"$datname\"}[1m]))", "legendFormat": "deleted"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "stacking": {"mode": "normal"}}, "unit": "rps"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 40,
+      "type": "row",
+      "title": "Cache & I/O",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 32}
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Cache Hit Ratio over time",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 33},
+      "targets": [{
+        "refId": "A",
+        "expr": "sum by (datname) (rate(pg_stat_database_blks_hit{datname=~\"$datname\"}[5m])) / clamp_min((sum by (datname) (rate(pg_stat_database_blks_hit{datname=~\"$datname\"}[5m])) + sum by (datname) (rate(pg_stat_database_blks_read{datname=~\"$datname\"}[5m]))), 1) * 100",
+        "legendFormat": "{{datname}}"
+      }],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "percent", "min": 0, "max": 100}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean", "min"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Block Reads (disk) vs Hits (cache)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 33},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(pg_stat_database_blks_hit{datname=~\"$datname\"}[1m]))", "legendFormat": "hits"},
+        {"refId": "B", "expr": "sum(rate(pg_stat_database_blks_read{datname=~\"$datname\"}[1m]))", "legendFormat": "reads"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20}, "unit": "ops"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 50,
+      "type": "row",
+      "title": "Background Writer & Checkpoints",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 41}
+    },
+    {
+      "id": 51,
+      "type": "timeseries",
+      "title": "Checkpoints (timed vs requested)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 42},
+      "targets": [
+        {"refId": "A", "expr": "rate(pg_stat_bgwriter_checkpoints_timed_total[5m])", "legendFormat": "timed"},
+        {"refId": "B", "expr": "rate(pg_stat_bgwriter_checkpoints_req_total[5m])", "legendFormat": "requested"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20}, "unit": "ops"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 52,
+      "type": "timeseries",
+      "title": "Buffers Written (per source)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 42},
+      "targets": [
+        {"refId": "A", "expr": "rate(pg_stat_bgwriter_buffers_checkpoint_total[5m])", "legendFormat": "by checkpoint"},
+        {"refId": "B", "expr": "rate(pg_stat_bgwriter_buffers_clean_total[5m])", "legendFormat": "by bgwriter"},
+        {"refId": "C", "expr": "rate(pg_stat_bgwriter_buffers_backend_total[5m])", "legendFormat": "by backend"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "stacking": {"mode": "normal"}}, "unit": "ops"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 60,
+      "type": "row",
+      "title": "Locks & Temp Files",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 50}
+    },
+    {
+      "id": 61,
+      "type": "timeseries",
+      "title": "Locks by mode",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 51},
+      "targets": [{
+        "refId": "A",
+        "expr": "sum by (mode) (pg_locks_count{datname=~\"$datname\"})",
+        "legendFormat": "{{mode}}"
+      }],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 30, "stacking": {"mode": "normal"}}, "unit": "short"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "max"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 62,
+      "type": "timeseries",
+      "title": "Temp Files & Bytes",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 51},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(pg_stat_database_temp_files{datname=~\"$datname\"}[5m]))", "legendFormat": "temp files / sec"},
+        {"refId": "B", "expr": "sum(rate(pg_stat_database_temp_bytes{datname=~\"$datname\"}[5m]))", "legendFormat": "temp bytes / sec"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "temp bytes / sec"}, "properties": [{"id": "unit", "value": "Bps"}]},
+        {"matcher": {"id": "byName", "options": "temp files / sec"}, "properties": [{"id": "unit", "value": "ops"}]}
+      ]},
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 70,
+      "type": "row",
+      "title": "Storage",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 59}
+    },
+    {
+      "id": 71,
+      "type": "bargauge",
+      "title": "Database Sizes",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 60},
+      "targets": [{"refId": "A", "expr": "pg_database_size_bytes{datname!~\"template[01]\"}", "legendFormat": "{{datname}}", "instant": true}],
+      "fieldConfig": {"defaults": {"unit": "bytes", "color": {"mode": "continuous-GrYlRd"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}}},
+      "options": {"orientation": "horizontal", "displayMode": "gradient", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "showUnfilled": true}
+    },
+    {
+      "id": 72,
+      "type": "table",
+      "title": "Top tables by total size",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 60},
+      "targets": [{
+        "refId": "A",
+        "expr": "topk(10, pg_table_size_total_bytes)",
+        "format": "table",
+        "instant": true
+      }],
+      "transformations": [
+        {"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "job": true, "instance": true, "server": true}, "renameByName": {"schemaname": "schema", "relname": "table", "Value": "total bytes"}}}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "total bytes"}, "properties": [{"id": "unit", "value": "bytes"}, {"id": "custom.cellOptions", "value": {"type": "color-background"}}, {"id": "color", "value": {"mode": "continuous-BlPu"}}]}
+      ]},
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 73,
+      "type": "table",
+      "title": "Dead vs Live tuples (top 10 by dead)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 68},
+      "targets": [
+        {"refId": "A", "expr": "topk(10, pg_table_size_n_dead_tup)", "format": "table", "instant": true, "legendFormat": "__auto"},
+        {"refId": "B", "expr": "pg_table_size_n_live_tup", "format": "table", "instant": true, "legendFormat": "__auto"}
+      ],
+      "transformations": [
+        {"id": "merge"},
+        {"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "job": true, "instance": true, "server": true}, "renameByName": {"schemaname": "schema", "relname": "table", "Value #A": "dead tuples", "Value #B": "live tuples"}}}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "dead tuples"}, "properties": [{"id": "custom.cellOptions", "value": {"type": "color-background"}}, {"id": "color", "value": {"mode": "continuous-YlRd"}}]}
+      ]},
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 80,
+      "type": "row",
+      "title": "Top Queries (pg_stat_statements)",
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 76}
+    },
+    {
+      "id": 81,
+      "type": "table",
+      "title": "Slowest queries by mean execution time",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 77},
+      "targets": [
+        {"refId": "A", "expr": "topk(15, pg_stat_statements_mean_exec_seconds)", "format": "table", "instant": true},
+        {"refId": "B", "expr": "pg_stat_statements_calls", "format": "table", "instant": true},
+        {"refId": "C", "expr": "pg_stat_statements_total_exec_seconds", "format": "table", "instant": true}
+      ],
+      "transformations": [
+        {"id": "merge"},
+        {"id": "organize", "options": {
+          "excludeByName": {"Time": true, "__name__": true, "job": true, "instance": true, "server": true, "user": true, "datname": true, "queryid": true},
+          "renameByName": {"short_query": "query", "Value #A": "mean (s)", "Value #B": "calls", "Value #C": "total (s)"}
+        }},
+        {"id": "sortBy", "options": {"fields": {}, "sort": [{"field": "mean (s)", "desc": true}]}}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "minWidth": 80}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "mean (s)"}, "properties": [{"id": "unit", "value": "s"}, {"id": "custom.cellOptions", "value": {"type": "color-background"}}, {"id": "color", "value": {"mode": "continuous-YlRd"}}]},
+        {"matcher": {"id": "byName", "options": "total (s)"}, "properties": [{"id": "unit", "value": "s"}]},
+        {"matcher": {"id": "byName", "options": "query"}, "properties": [{"id": "custom.minWidth", "value": 500}]}
+      ]},
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 82,
+      "type": "timeseries",
+      "title": "Calls / sec - top 5 queries",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 87},
+      "targets": [{
+        "refId": "A",
+        "expr": "topk(5, rate(pg_stat_statements_calls[5m]))",
+        "legendFormat": "{{short_query}}"
+      }],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "ops"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 83,
+      "type": "timeseries",
+      "title": "Total exec time / sec - top 5 queries",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 87},
+      "targets": [{
+        "refId": "A",
+        "expr": "topk(5, rate(pg_stat_statements_total_exec_seconds[5m]))",
+        "legendFormat": "{{short_query}}"
+      }],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "s"}},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 84,
+      "type": "timeseries",
+      "title": "Cache hit ratio per query (top 5 reads)",
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 95},
+      "targets": [{
+        "refId": "A",
+        "expr": "topk(5, rate(pg_stat_statements_shared_blks_hit[5m]) / clamp_min(rate(pg_stat_statements_shared_blks_hit[5m]) + rate(pg_stat_statements_shared_blks_read[5m]), 1) * 100)",
+        "legendFormat": "{{short_query}}"
+      }],
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}, "unit": "percent", "min": 0, "max": 100}},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    }
+  ]
+}
