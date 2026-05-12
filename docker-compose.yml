@@ -1,29 +1,105 @@
+x-etcd-common: &etcd-common
+  image: quay.io/coreos/etcd:v3.5.10
+  restart: unless-stopped
+  environment: &etcd-common-env
+    ETCD_INITIAL_CLUSTER_TOKEN: billing-etcd
+    ETCD_INITIAL_CLUSTER_STATE: new
+    ETCD_INITIAL_CLUSTER: "etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380"
+    ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+    ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+    ETCD_DATA_DIR: /etcd-data
+  healthcheck:
+    test: ["CMD", "etcdctl", "endpoint", "health"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+
+x-patroni-common: &patroni-common
+  build:
+    context: .
+    dockerfile: docker/patroni.Dockerfile
+  restart: unless-stopped
+  environment: &patroni-common-env
+    PATRONI_SCOPE: ${PATRONI_SCOPE}
+    PATRONI_ETCD3_HOSTS: "etcd1:2379,etcd2:2379,etcd3:2379"
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    POSTGRES_DB: ${POSTGRES_DB}
+    REPLICATION_USER: ${REPLICATION_USER}
+    REPLICATION_PASSWORD: ${REPLICATION_PASSWORD}
+  depends_on:
+    etcd1:
+      condition: service_healthy
+    etcd2:
+      condition: service_healthy
+    etcd3:
+      condition: service_healthy
+
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: billing_postgres
-    restart: unless-stopped
+  etcd1:
+    <<: *etcd-common
+    container_name: billing_etcd1
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    command:
-      - "postgres"
-      - "-c"
-      - "shared_preload_libraries=pg_stat_statements"
-      - "-c"
-      - "pg_stat_statements.track=all"
-      - "-c"
-      - "pg_stat_statements.max=10000"
-    ports:
-      - "${POSTGRES_PORT}:5432"
+      <<: *etcd-common-env
+      ETCD_NAME: etcd1
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      - ./data/etcd1:/etcd-data
+
+  etcd2:
+    <<: *etcd-common
+    container_name: billing_etcd2
+    environment:
+      <<: *etcd-common-env
+      ETCD_NAME: etcd2
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
+    volumes:
+      - ./data/etcd2:/etcd-data
+
+  etcd3:
+    <<: *etcd-common
+    container_name: billing_etcd3
+    environment:
+      <<: *etcd-common-env
+      ETCD_NAME: etcd3
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
+    volumes:
+      - ./data/etcd3:/etcd-data
+
+  patroni1:
+    <<: *patroni-common
+    container_name: billing_patroni1
+    environment:
+      <<: *patroni-common-env
+      PATRONI_NAME: patroni1
+    volumes:
+      - ./data/patroni1:/var/lib/postgresql/data
+
+  patroni2:
+    <<: *patroni-common
+    container_name: billing_patroni2
+    environment:
+      <<: *patroni-common-env
+      PATRONI_NAME: patroni2
+    volumes:
+      - ./data/patroni2:/var/lib/postgresql/data
+
+  haproxy:
+    image: haproxy:2.9-alpine
+    container_name: billing_haproxy
+    restart: unless-stopped
+    depends_on:
+      - patroni1
+      - patroni2
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "${HAPROXY_PRIMARY_PORT}:5432"
+      - "${HAPROXY_REPLICA_PORT}:5433"
+      - "${HAPROXY_STATS_PORT}:7000"
 
   migrator:
     build:
@@ -31,11 +107,11 @@ services:
       dockerfile: docker/migrator.Dockerfile
     container_name: billing_migrator
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
     environment:
       APP_ENV: ${APP_ENV}
-      POSTGRES_HOST: postgres
+      POSTGRES_HOST: haproxy
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -58,7 +134,7 @@ services:
         condition: service_completed_successfully
     environment:
       APP_ENV: ${APP_ENV}
-      POSTGRES_HOST: postgres
+      POSTGRES_HOST: haproxy
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -72,10 +148,10 @@ services:
     container_name: billing_pg_exporter
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
     environment:
-      DATA_SOURCE_NAME: "postgresql://${MONITORING_USER}:${MONITORING_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${MONITORING_USER}:${MONITORING_PASSWORD}@haproxy:5432/${POSTGRES_DB}?sslmode=disable"
       PG_EXPORTER_AUTO_DISCOVER_DATABASES: "false"
       PG_EXPORTER_EXTEND_QUERY_PATH: "/etc/postgres_exporter/queries.yaml"
     volumes:
@@ -120,7 +196,6 @@ services:
     entrypoint: ["/bin/sh", "/setup.sh"]
     volumes:
       - ./monitoring/minio/setup.sh:/setup.sh:ro
-      - ./monitoring/minio/backup-policy.json:/backup-policy.json:ro
     restart: "no"
 
   backup:
@@ -130,12 +205,12 @@ services:
     container_name: billing_backup
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       minio_setup:
         condition: service_completed_successfully
     environment:
-      POSTGRES_HOST: postgres
+      POSTGRES_HOST: haproxy
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}

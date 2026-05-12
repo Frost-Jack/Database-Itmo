@@ -1,0 +1,63 @@
+scope: ${PATRONI_SCOPE}
+name: ${PATRONI_NAME}
+namespace: /db/
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: ${PATRONI_NAME}:8008
+
+etcd3:
+  hosts: ${PATRONI_ETCD3_HOSTS}
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+        max_connections: 200
+        shared_preload_libraries: pg_stat_statements
+        pg_stat_statements.track: all
+        pg_stat_statements.max: 10000
+        wal_level: replica
+        hot_standby: "on"
+        max_wal_senders: 10
+        max_replication_slots: 10
+        wal_keep_size: 256MB
+
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+
+  post_bootstrap: /etc/patroni/post_bootstrap.sh
+
+  pg_hba:
+    - local all all trust
+    - local replication all trust
+    - host replication ${REPLICATION_USER} 0.0.0.0/0 md5
+    - host all all 0.0.0.0/0 md5
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: ${PATRONI_NAME}:5432
+  data_dir: /var/lib/postgresql/data/pgdata
+  bin_dir: /usr/local/bin
+  authentication:
+    replication:
+      username: ${REPLICATION_USER}
+      password: ${REPLICATION_PASSWORD}
+    superuser:
+      username: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+  parameters:
+    unix_socket_directories: /var/run/postgresql
+
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: false
+  nosync: false
