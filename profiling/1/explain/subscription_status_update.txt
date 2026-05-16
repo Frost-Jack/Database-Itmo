@@ -1,0 +1,15 @@
+BEGIN
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Update on subscriptions  (cost=0.28..8.30 rows=0 width=0) (actual time=0.202..0.203 rows=0 loops=1)
+   Buffers: shared hit=25
+   ->  Index Scan using subscriptions_pkey on subscriptions  (cost=0.28..8.30 rows=1 width=10) (actual time=0.060..0.061 rows=1 loops=1)
+         Index Cond: (id = 1)
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=64
+ Planning Time: 0.794 ms
+ Execution Time: 0.611 ms
+(9 rows)
+
+ROLLBACK

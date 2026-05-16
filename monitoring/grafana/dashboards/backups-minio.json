@@ -1,6 +1,6 @@
 {
   "uid": "backups-minio",
-  "title": "Backups & MinIO",
+  "title": "Backups",
   "tags": ["backups", "minio"],
   "timezone": "browser",
   "schemaVersion": 39,

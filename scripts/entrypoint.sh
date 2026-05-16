@@ -16,8 +16,20 @@ until pg_isready -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER
     sleep 1
 done
 
-echo "[entrypoint] ensuring test database '${POSTGRES_TEST_DB}' exists"
 export PGPASSWORD="${POSTGRES_PASSWORD}"
+echo "[entrypoint] waiting for writable primary"
+tries=0
+until [ "$(psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d postgres \
+        -tAc 'SELECT pg_is_in_recovery()' 2>/dev/null)" = "f" ]; do
+    tries=$((tries + 1))
+    if [ "${tries}" -gt 60 ]; then
+        echo "[entrypoint] timeout: no writable primary behind ${POSTGRES_HOST}:${POSTGRES_PORT}"
+        exit 1
+    fi
+    sleep 1
+done
+
+echo "[entrypoint] ensuring test database '${POSTGRES_TEST_DB}' exists"
 exists=$(psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d postgres -tAc \
     "SELECT 1 FROM pg_database WHERE datname='${POSTGRES_TEST_DB}'")
 if [ "${exists}" != "1" ]; then

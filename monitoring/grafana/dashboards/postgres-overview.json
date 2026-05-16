@@ -1,6 +1,6 @@
 {
   "uid": "postgres-overview",
-  "title": "PostgreSQL - Billing Overview",
+  "title": "Billing System",
   "tags": ["postgresql", "billing"],
   "timezone": "browser",
   "schemaVersion": 39,

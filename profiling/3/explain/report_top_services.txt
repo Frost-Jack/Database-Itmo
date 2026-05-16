@@ -1,0 +1,56 @@
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=24875.65..24875.83 rows=10 width=588) (actual time=562.293..562.368 rows=10 loops=1)
+   Buffers: shared hit=7228 read=2833, temp read=2365 written=2365
+   ->  WindowAgg  (cost=24875.65..24892.80 rows=980 width=588) (actual time=562.291..562.366 rows=10 loops=1)
+         Buffers: shared hit=7228 read=2833, temp read=2365 written=2365
+         ->  Sort  (cost=24875.65..24878.10 rows=980 width=580) (actual time=562.284..562.353 rows=10 loops=1)
+               Sort Key: per_service.quantity DESC
+               Sort Method: quicksort  Memory: 30kB
+               Buffers: shared hit=7228 read=2833, temp read=2365 written=2365
+               ->  Subquery Scan on per_service  (cost=24566.43..24826.96 rows=980 width=580) (actual time=562.095..562.308 rows=80 loops=1)
+                     Buffers: shared hit=7225 read=2833, temp read=2365 written=2365
+                     ->  Finalize GroupAggregate  (cost=24566.43..24826.96 rows=980 width=580) (actual time=562.094..562.302 rows=80 loops=1)
+                           Group Key: s.name, (COALESCE(t.tag, '(no-tag)'::character varying))
+                           Buffers: shared hit=7225 read=2833, temp read=2365 written=2365
+                           ->  Gather Merge  (cost=24566.43..24795.11 rows=1960 width=580) (actual time=562.083..562.200 rows=240 loops=1)
+                                 Workers Planned: 2
+                                 Workers Launched: 2
+                                 Buffers: shared hit=7225 read=2833, temp read=2365 written=2365
+                                 ->  Sort  (cost=23566.41..23568.86 rows=980 width=580) (actual time=510.250..510.254 rows=80 loops=3)
+                                       Sort Key: s.name, (COALESCE(t.tag, '(no-tag)'::character varying))
+                                       Sort Method: quicksort  Memory: 35kB
+                                       Buffers: shared hit=7225 read=2833, temp read=2365 written=2365
+                                       Worker 0:  Sort Method: quicksort  Memory: 35kB
+                                       Worker 1:  Sort Method: quicksort  Memory: 35kB
+                                       ->  Partial HashAggregate  (cost=23505.47..23517.72 rows=980 width=580) (actual time=510.148..510.168 rows=80 loops=3)
+                                             Group Key: s.name, COALESCE(t.tag, '(no-tag)'::character varying)
+                                             Batches: 1  Memory Usage: 129kB
+                                             Buffers: shared hit=7209 read=2833, temp read=2365 written=2365
+                                             Worker 0:  Batches: 1  Memory Usage: 129kB
+                                             Worker 1:  Batches: 1  Memory Usage: 129kB
+                                             ->  Hash Join  (cost=5108.75..21942.97 rows=208333 width=554) (actual time=82.659..475.318 rows=166667 loops=3)
+                                                   Hash Cond: (u.service_id = s.id)
+                                                   Buffers: shared hit=7209 read=2833, temp read=2365 written=2365
+                                                   ->  Hash Left Join  (cost=5095.60..21366.39 rows=208333 width=19) (actual time=82.408..458.024 rows=166667 loops=3)
+                                                         Hash Cond: (u.id = t.usage_event_id)
+                                                         Buffers: shared hit=7176 read=2833, temp read=2365 written=2365
+                                                         ->  Parallel Seq Scan on usage_events u  (cost=0.00..11687.50 rows=208333 width=22) (actual time=0.009..150.902 rows=166667 loops=3)
+                                                               Filter: ((started_at <= now()) AND (started_at >= (now() - '365 days'::interval)))
+                                                               Buffers: shared hit=4168 read=2832
+                                                         ->  Hash  (cost=2483.49..2483.49 rows=150249 width=13) (actual time=81.124..81.124 rows=150249 loops=3)
+                                                               Buckets: 262144  Batches: 2  Memory Usage: 5650kB
+                                                               Buffers: shared hit=2943, temp written=1020
+                                                               ->  Seq Scan on usage_event_tags t  (cost=0.00..2483.49 rows=150249 width=13) (actual time=0.207..9.817 rows=150249 loops=3)
+                                                                     Buffers: shared hit=2943
+                                                   ->  Hash  (cost=11.40..11.40 rows=140 width=524) (actual time=0.202..0.202 rows=10 loops=3)
+                                                         Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                         Buffers: shared hit=3
+                                                         ->  Seq Scan on services s  (cost=0.00..11.40 rows=140 width=524) (actual time=0.193..0.194 rows=10 loops=3)
+                                                               Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=401 read=4
+ Planning Time: 6.041 ms
+ Execution Time: 562.870 ms
+(52 rows)
+

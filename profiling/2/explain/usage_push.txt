@@ -1,0 +1,16 @@
+BEGIN
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Insert on usage_events  (cost=0.00..0.01 rows=0 width=0) (actual time=0.913..0.913 rows=0 loops=1)
+   Buffers: shared hit=87
+   ->  Result  (cost=0.00..0.01 rows=1 width=82) (actual time=0.072..0.073 rows=1 loops=1)
+         Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.068 ms
+ Trigger for constraint usage_events_subscription_id_fkey: time=1.477 calls=1
+ Trigger for constraint usage_events_service_id_fkey: time=1.215 calls=1
+ Execution Time: 3.626 ms
+(10 rows)
+
+ROLLBACK

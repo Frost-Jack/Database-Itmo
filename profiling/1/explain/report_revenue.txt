@@ -1,0 +1,19 @@
+                                                       QUERY PLAN                                                        
+-------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=2727.57..3416.09 rows=25037 width=44) (actual time=9.388..12.815 rows=364 loops=1)
+   Group Key: ((date_trunc('day'::text, issued_at))::date)
+   Buffers: shared hit=212
+   ->  Sort  (cost=2727.57..2790.16 rows=25037 width=10) (actual time=9.368..10.754 rows=25050 loops=1)
+         Sort Key: ((date_trunc('day'::text, issued_at))::date)
+         Sort Method: quicksort  Memory: 1747kB
+         Buffers: shared hit=212
+         ->  Seq Scan on invoices  (cost=0.00..898.39 rows=25037 width=10) (actual time=0.009..6.096 rows=25050 loops=1)
+               Filter: ((issued_at <= now()) AND (issued_at >= (now() - '365 days'::interval)))
+               Rows Removed by Filter: 26
+               Buffers: shared hit=209
+ Planning:
+   Buffers: shared hit=110
+ Planning Time: 1.300 ms
+ Execution Time: 12.966 ms
+(15 rows)
+

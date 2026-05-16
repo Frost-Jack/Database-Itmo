@@ -1,0 +1,16 @@
+BEGIN
+                                           QUERY PLAN                                           
+------------------------------------------------------------------------------------------------
+ Insert on payments  (cost=0.00..0.01 rows=0 width=0) (actual time=0.848..0.848 rows=0 loops=1)
+   Buffers: shared hit=48
+   ->  Result  (cost=0.00..0.01 rows=1 width=54) (actual time=0.068..0.069 rows=1 loops=1)
+         Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.072 ms
+ Trigger for constraint payments_account_id_fkey: time=1.480 calls=1
+ Trigger for constraint payments_payment_method_id_fkey: time=0.067 calls=1
+ Execution Time: 2.414 ms
+(10 rows)
+
+ROLLBACK

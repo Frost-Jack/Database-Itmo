@@ -463,6 +463,26 @@ def seed_invoice_items():
     return len(rows)
 
 
+@step("usage_event_tags")
+def seed_usage_event_tags():
+    cur.execute("SELECT id FROM usage_events ORDER BY id")
+    event_ids = [r[0] for r in cur.fetchall()]
+    if not event_ids:
+        return 0
+    tags = ["mobile", "wifi", "roaming", "vpn", "iot", "test", "billable"]
+    rows = []
+    for eid in event_ids:
+        if random.random() < 0.3:
+            rows.append((eid, random.choice(tags)))
+    execute_values(
+        cur,
+        "INSERT INTO usage_event_tags (usage_event_id, tag) VALUES %s",
+        rows,
+        page_size=10000,
+    )
+    return len(rows)
+
+
 @step("usage_events")
 def seed_usage_events():
     cur.execute("SELECT id FROM subscriptions ORDER BY id")
@@ -522,6 +542,7 @@ def main():
     seed_invoices()
     seed_invoice_items()
     seed_usage_events()
+    seed_usage_event_tags()
     conn.commit()
     cur.close()
     conn.close()

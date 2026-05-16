@@ -16,7 +16,7 @@ echo "[minio-setup] ensuring bucket '${BUCKET_BACKUP_NAME}' exists"
 mc mb --ignore-existing "local/${BUCKET_BACKUP_NAME}"
 
 echo "[minio-setup] writing policy for bucket '${BUCKET_BACKUP_NAME}'"
-# Образ minio/mc минимальный, без sed/awk, с ним minio не поднимался
+# Р С›Р В±РЎР‚Р В°Р В· minio/mc Р СР С‘Р Р…Р С‘Р СР В°Р В»РЎРЉР Р…РЎвЂ№Р в„–, Р В±Р ВµР В· sed/awk, РЎРѓ Р Р…Р С‘Р С minio Р Р…Р Вµ Р С—Р С•Р Т‘Р Р…Р С‘Р СР В°Р В»РЎРѓРЎРЏ
 cat > /tmp/backup-policy.json <<EOF
 {
     "Version": "2012-10-17",
