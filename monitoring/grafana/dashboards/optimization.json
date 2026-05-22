@@ -27,17 +27,33 @@
       "datasource": {"type": "prometheus", "uid": "${datasource}"},
       "gridPos": {"h": 10, "w": 24, "x": 0, "y": 1},
       "targets": [
-        {"refId": "A", "expr": "topk(5, pg_stat_statements_mean_exec_seconds)", "format": "table", "instant": true},
-        {"refId": "B", "expr": "pg_stat_statements_calls", "format": "table", "instant": true},
-        {"refId": "C", "expr": "pg_stat_statements_total_exec_seconds", "format": "table", "instant": true}
+        {"refId": "A", "expr": "pg_stat_statements_mean_exec_seconds{datname=\"billing\",usename!~\"monitoring|replicator|postgres\"}", "format": "table", "instant": true},
+        {"refId": "B", "expr": "pg_stat_statements_calls{datname=\"billing\",usename!~\"monitoring|replicator|postgres\"}", "format": "table", "instant": true},
+        {"refId": "C", "expr": "pg_stat_statements_total_exec_seconds{datname=\"billing\",usename!~\"monitoring|replicator|postgres\"}", "format": "table", "instant": true}
       ],
       "transformations": [
-        {"id": "merge"},
+        {"id": "joinByField", "options": {"byField": "queryid", "mode": "outer"}},
         {"id": "organize", "options": {
-          "excludeByName": {"Time": true, "__name__": true, "job": true, "instance": true, "server": true, "usename": true, "datname": true, "queryid": true},
-          "renameByName": {"short_query": "query", "Value #A": "mean (s)", "Value #B": "calls", "Value #C": "total (s)"}
+          "excludeByName": {
+            "Time 1": true, "Time 2": true, "Time 3": true,
+            "__name__ 1": true, "__name__ 2": true, "__name__ 3": true,
+            "job 1": true, "job 2": true, "job 3": true,
+            "instance 1": true, "instance 2": true, "instance 3": true,
+            "server 1": true, "server 2": true, "server 3": true,
+            "usename 1": true, "usename 2": true, "usename 3": true,
+            "datname 1": true, "datname 2": true, "datname 3": true,
+            "queryid": true,
+            "short_query 2": true, "short_query 3": true
+          },
+          "renameByName": {
+            "short_query 1": "query",
+            "Value #A": "mean (s)",
+            "Value #B": "calls",
+            "Value #C": "total (s)"
+          }
         }},
-        {"id": "sortBy", "options": {"sort": [{"field": "mean (s)", "desc": true}]}}
+        {"id": "sortBy", "options": {"sort": [{"field": "mean (s)", "desc": true}]}},
+        {"id": "limit", "options": {"limitField": 5}}
       ],
       "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
         {"matcher": {"id": "byName", "options": "mean (s)"}, "properties": [{"id": "unit", "value": "s"}, {"id": "custom.cellOptions", "value": {"type": "color-background"}}, {"id": "color", "value": {"mode": "continuous-YlRd"}}]},
@@ -103,22 +119,6 @@
       ],
       "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "stacking": {"mode": "normal"}}, "unit": "rps"}},
       "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "mean"]}, "tooltip": {"mode": "multi"}}
-    },
-
-    {"id": 30, "type": "row", "title": "k6 latency (если включён prometheus remote_write)", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 29}},
-    {
-      "id": 31,
-      "type": "timeseries",
-      "title": "p95 HTTP latency by endpoint",
-      "datasource": {"type": "prometheus", "uid": "${datasource}"},
-      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 30},
-      "targets": [{
-        "refId": "A",
-        "expr": "k6_http_req_duration_p95{endpoint!=\"\"}",
-        "legendFormat": "{{endpoint}}"
-      }],
-      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "lineWidth": 2}, "unit": "ms"}},
-      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "max"]}, "tooltip": {"mode": "multi"}}
     }
   ]
 }
