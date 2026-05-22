@@ -14,8 +14,8 @@ pg_stat_statements:
     FROM pg_stat_statements s
     JOIN pg_database d ON d.oid = s.dbid
     WHERE d.datname NOT IN ('template0', 'template1')
-    ORDER BY s.mean_exec_time DESC
-    LIMIT 50
+    ORDER BY s.total_exec_time DESC
+    LIMIT 300
   metrics:
     - usename:
         usage: LABEL

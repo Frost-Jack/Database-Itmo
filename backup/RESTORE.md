@@ -11,7 +11,7 @@ docker compose exec backup mc ls backup/${BUCKET_BACKUP_NAME}/
 
 Скачиваем дамп и копируем в tmp директорию
 ```
-docker compose exec backup mc cp backup/${BUCKET_BACKUP_NAME}/<имя>.dump /tmp/r.dump
+docker compose exec backup mc cp backup/billing-backups/billing-20260522T140000Z.dump /tmp/r.dump
 docker compose cp backup:/tmp/r.dump ./r.dump
 ```
 
@@ -19,6 +19,9 @@ docker compose cp backup:/tmp/r.dump ./r.dump
 ```
 docker compose exec postgres psql -U billing -d postgres -c "DROP DATABASE billing;"
 docker compose exec postgres psql -U billing -d postgres -c "CREATE DATABASE billing;"
+```
+
+```
 docker compose cp ./r.dump postgres:/tmp/r.dump
 docker compose exec postgres pg_restore -U billing -d billing --no-owner --no-acl /tmp/r.dump
 ```
@@ -33,4 +36,10 @@ docker compose exec postgres pg_restore -U billing -d billing_restore --no-owner
 
 ```
 docker compose exec backup /usr/local/bin/backup.sh
+```
+
+## Ручное восстановление
+
+```
+docker compose cp ./backup/file.dump backup:/tmp/r.dump
 ```

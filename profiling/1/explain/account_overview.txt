@@ -1,27 +1,27 @@
                                                                   QUERY PLAN                                                                   
 -----------------------------------------------------------------------------------------------------------------------------------------------
- Nested Loop Left Join  (cost=0.71..184.92 rows=1 width=618) (actual time=0.082..0.459 rows=1 loops=1)
-   Buffers: shared hit=77
-   ->  Nested Loop Left Join  (cost=0.56..176.65 rows=1 width=92) (actual time=0.067..0.443 rows=1 loops=1)
-         Buffers: shared hit=75
-         ->  Nested Loop  (cost=0.56..16.60 rows=1 width=72) (actual time=0.057..0.059 rows=1 loops=1)
+ Nested Loop Left Join  (cost=0.71..181.92 rows=1 width=618) (actual time=0.062..0.435 rows=1 loops=1)
+   Buffers: shared hit=74
+   ->  Nested Loop Left Join  (cost=0.56..173.65 rows=1 width=92) (actual time=0.052..0.425 rows=1 loops=1)
+         Buffers: shared hit=72
+         ->  Nested Loop  (cost=0.56..16.60 rows=1 width=72) (actual time=0.034..0.035 rows=1 loops=1)
                Buffers: shared hit=9
-               ->  Index Scan using accounts_pkey on accounts a  (cost=0.28..8.30 rows=1 width=26) (actual time=0.040..0.042 rows=1 loops=1)
+               ->  Index Scan using accounts_pkey on accounts a  (cost=0.28..8.30 rows=1 width=26) (actual time=0.024..0.025 rows=1 loops=1)
                      Index Cond: (id = 1)
                      Buffers: shared hit=6
-               ->  Index Scan using customers_pkey on customers c  (cost=0.28..8.30 rows=1 width=62) (actual time=0.014..0.014 rows=1 loops=1)
+               ->  Index Scan using customers_pkey on customers c  (cost=0.28..8.30 rows=1 width=62) (actual time=0.007..0.007 rows=1 loops=1)
                      Index Cond: (id = a.customer_id)
                      Buffers: shared hit=3
-         ->  Seq Scan on subscriptions s  (cost=0.00..160.03 rows=1 width=28) (actual time=0.009..0.382 rows=1 loops=1)
+         ->  Seq Scan on subscriptions s  (cost=0.00..157.03 rows=1 width=28) (actual time=0.017..0.388 rows=1 loops=1)
                Filter: ((status = 'active'::subscription_status) AND (account_id = 1))
                Rows Removed by Filter: 6268
-               Buffers: shared hit=66
-   ->  Index Scan using tariff_plans_pkey on tariff_plans tp  (cost=0.14..8.16 rows=1 width=542) (actual time=0.015..0.015 rows=1 loops=1)
+               Buffers: shared hit=63
+   ->  Index Scan using tariff_plans_pkey on tariff_plans tp  (cost=0.14..8.16 rows=1 width=542) (actual time=0.008..0.009 rows=1 loops=1)
          Index Cond: (id = s.tariff_plan_id)
          Buffers: shared hit=2
  Planning:
    Buffers: shared hit=425
- Planning Time: 5.788 ms
- Execution Time: 0.569 ms
+ Planning Time: 2.013 ms
+ Execution Time: 0.545 ms
 (23 rows)
 

@@ -1,0 +1,15 @@
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=29.57..30.48 rows=365 width=20) (actual time=0.137..0.148 rows=365 loops=1)
+   Sort Key: day
+   Sort Method: quicksort  Memory: 42kB
+   Buffers: shared hit=7
+   ->  Seq Scan on mv_daily_revenue  (cost=0.00..14.04 rows=365 width=20) (actual time=0.007..0.070 rows=365 loops=1)
+         Filter: ((day <= (now())::date) AND (day >= ((now() - '365 days'::interval))::date))
+         Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=82
+ Planning Time: 0.490 ms
+ Execution Time: 0.207 ms
+(11 rows)
+

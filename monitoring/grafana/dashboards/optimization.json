@@ -23,41 +23,38 @@
     {
       "id": 2,
       "type": "table",
-      "title": "Top-5 slowest queries (mean_exec_time)",
+      "title": "Top-5 heaviest queries (total exec time)",
       "datasource": {"type": "prometheus", "uid": "${datasource}"},
       "gridPos": {"h": 10, "w": 24, "x": 0, "y": 1},
       "targets": [
-        {"refId": "A", "expr": "pg_stat_statements_mean_exec_seconds{datname=\"billing\",usename!~\"monitoring|replicator|postgres\"}", "format": "table", "instant": true},
-        {"refId": "B", "expr": "pg_stat_statements_calls{datname=\"billing\",usename!~\"monitoring|replicator|postgres\"}", "format": "table", "instant": true},
-        {"refId": "C", "expr": "pg_stat_statements_total_exec_seconds{datname=\"billing\",usename!~\"monitoring|replicator|postgres\"}", "format": "table", "instant": true}
+        {"refId": "A", "expr": "sum by (short_query) (rate(pg_stat_statements_total_exec_seconds{datname=\"billing\",usename!~\"monitoring|replicator|postgres\",short_query!~\"^COPY.*|^BEGIN.*|^COMMIT.*|^ROLLBACK.*|^DISCARD.*|^SET .*\"}[5m])) / clamp_min(sum by (short_query) (rate(pg_stat_statements_calls{datname=\"billing\",usename!~\"monitoring|replicator|postgres\",short_query!~\"^COPY.*|^BEGIN.*|^COMMIT.*|^ROLLBACK.*|^DISCARD.*|^SET .*\"}[5m])), 0.000001)", "format": "table", "instant": true},
+        {"refId": "B", "expr": "sum by (short_query) (rate(pg_stat_statements_calls{datname=\"billing\",usename!~\"monitoring|replicator|postgres\",short_query!~\"^COPY.*|^BEGIN.*|^COMMIT.*|^ROLLBACK.*|^DISCARD.*|^SET .*\"}[5m]))", "format": "table", "instant": true},
+        {"refId": "C", "expr": "sum by (short_query) (rate(pg_stat_statements_total_exec_seconds{datname=\"billing\",usename!~\"monitoring|replicator|postgres\",short_query!~\"^COPY.*|^BEGIN.*|^COMMIT.*|^ROLLBACK.*|^DISCARD.*|^SET .*\"}[5m]))", "format": "table", "instant": true}
       ],
       "transformations": [
-        {"id": "joinByField", "options": {"byField": "queryid", "mode": "outer"}},
+        {"id": "joinByField", "options": {"byField": "short_query", "mode": "outer"}},
         {"id": "organize", "options": {
           "excludeByName": {
             "Time 1": true, "Time 2": true, "Time 3": true,
             "__name__ 1": true, "__name__ 2": true, "__name__ 3": true,
             "job 1": true, "job 2": true, "job 3": true,
             "instance 1": true, "instance 2": true, "instance 3": true,
-            "server 1": true, "server 2": true, "server 3": true,
-            "usename 1": true, "usename 2": true, "usename 3": true,
-            "datname 1": true, "datname 2": true, "datname 3": true,
-            "queryid": true,
-            "short_query 2": true, "short_query 3": true
+            "server 1": true, "server 2": true, "server 3": true
           },
           "renameByName": {
-            "short_query 1": "query",
+            "short_query": "query",
             "Value #A": "mean (s)",
-            "Value #B": "calls",
-            "Value #C": "total (s)"
+            "Value #B": "calls/sec",
+            "Value #C": "total exec (s/sec)"
           }
         }},
-        {"id": "sortBy", "options": {"sort": [{"field": "mean (s)", "desc": true}]}},
+        {"id": "sortBy", "options": {"sort": [{"field": "total exec (s/sec)", "desc": true}]}},
         {"id": "limit", "options": {"limitField": 5}}
       ],
       "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "mean (s)"}, "properties": [{"id": "unit", "value": "s"}, {"id": "custom.cellOptions", "value": {"type": "color-background"}}, {"id": "color", "value": {"mode": "continuous-YlRd"}}]},
-        {"matcher": {"id": "byName", "options": "total (s)"}, "properties": [{"id": "unit", "value": "s"}]},
+        {"matcher": {"id": "byName", "options": "mean (s)"}, "properties": [{"id": "unit", "value": "s"}]},
+        {"matcher": {"id": "byName", "options": "total exec (s/sec)"}, "properties": [{"id": "unit", "value": "s"}, {"id": "custom.cellOptions", "value": {"type": "color-background"}}, {"id": "color", "value": {"mode": "continuous-YlRd"}}]},
+        {"matcher": {"id": "byName", "options": "calls/sec"}, "properties": [{"id": "unit", "value": "short"}]},
         {"matcher": {"id": "byName", "options": "query"}, "properties": [{"id": "custom.minWidth", "value": 500}]}
       ]},
       "options": {"showHeader": true}
