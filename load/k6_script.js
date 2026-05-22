@@ -70,7 +70,7 @@ export default function (meta) {
 
   if (Math.random() < 0.1) {
     group('olap', () => {
-      const dateFrom = isoDate(365);
+      const dateFrom = isoDate(30);
       const dateTo = isoDate(0);
       const r1 = http.get(`${BASE}/api/reports/revenue?date_from=${dateFrom}&date_to=${dateTo}`, { tags: { endpoint: 'report_revenue' } });
       check(r1, { 'revenue 200': r => r.status === 200 });

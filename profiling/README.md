@@ -59,6 +59,12 @@ TO STDOUT WITH CSV HEADER" > profiling/1/pg_stat_statements.csv
 | `/reports/top-services`, OLAP | Hash Left Join всех `usage_event_tags` поверх таблицы `usage_events` | Добавляем B-tree индекс `usage_event_tags.usage_event_id` | Nested Loop Index Scan по нужным Id |
 | `/reports/revenue`, OLAP | Полная агрегация таблицы `invoices` при каждом вызове | *MATERIALIZED VIEW* `mv_daily_revenue` - выручка на каждый день, читаем из новой таблицы | Падение нагрузки на основную таблицу |
 
+Кстати, из-за того, что MV создается на момент формирования, и из-за принципа разворота (сперва все миграции, затем сидирование), надо обновить MV после сидирования:
+
+```SQL
+REFRESH MATERIALIZED VIEW mv_daily_revenue;
+```
+
 ### Write-only прогон
 
 ```sh
@@ -78,10 +84,18 @@ docker compose --profile loadtest run --rm -e PROFILE=3 k6 run /load/k6_script.j
 
 | Запрос | p95 (1) | p95 (2) | p95 (3) | Δ (1 -> 2) | Δ (2 -> 3) | Изменения |
 |---|---|---|---|---|---|---|
-| `GET /reports/revenue` | 348.57 | 405.41 | 288.46 | +16% | −29% | Material View `mv_daily_revenue` |
-| `GET /reports/top-services` | 308.57 | 1491.43 | 1254.81 | +383% | −16% | idx `usage_events(started_at)` + idx `usage_event_tags(usage_event_id)` |
-| `POST /usage` | 329.49 | 243.85 | 310.10 | −26% | +27% | проверка регрессии записи |
+| `GET /reports/revenue` | 9.77 | 14.83 | 2.66 | +52% | −82% | Material View `mv_daily_revenue` |
+| `GET /reports/top-services` | 32.41 | 99.13 | 82.78 | +305% | −17% | idx `usage_events(started_at)` + idx `usage_event_tags(usage_event_id)` |
+| `POST /usage` | 15.04 | 14.97 | 9.81 | −0.5% | -35% | проверка регрессии записи |
+
 
 ### Замечание
 
-Material View поднял производительность сложного запроса с ежедневной выручкой, но вот индексы - не сильно помогли, в пределах флуктуации, в EXPLAIN видно, что БД их не использует, странно, хотя общее выполнения по анализатору упало
+Material View очень сильно поднял производительность сложного запроса с ежедневной выручкой, т.к. больше нету вычисления, и все превратилось в простой SELECT и SUM, и индексы помогли немного сбросить время расчета
+
+### Ручная миграция
+
+docker compose run --rm --entrypoint migrate migrator \
+    -path /app/migrations \
+    -database "postgres://billing:billing@haproxy:5432/billing?sslmode=disable" \
+    goto 14

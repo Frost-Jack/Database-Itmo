@@ -1,16 +1,16 @@
 BEGIN
                                              QUERY PLAN                                             
 ----------------------------------------------------------------------------------------------------
- Insert on usage_events  (cost=0.00..0.01 rows=0 width=0) (actual time=2.881..2.881 rows=0 loops=1)
-   Buffers: shared hit=97 read=8 dirtied=5
-   ->  Result  (cost=0.00..0.01 rows=1 width=82) (actual time=0.462..0.462 rows=1 loops=1)
-         Buffers: shared hit=12 read=1 dirtied=1
+ Insert on usage_events  (cost=0.00..0.01 rows=0 width=0) (actual time=0.375..0.375 rows=0 loops=1)
+   Buffers: shared hit=69 dirtied=1
+   ->  Result  (cost=0.00..0.01 rows=1 width=82) (actual time=0.086..0.087 rows=1 loops=1)
+         Buffers: shared hit=13
  Planning:
    Buffers: shared hit=3
- Planning Time: 0.070 ms
- Trigger for constraint usage_events_subscription_id_fkey: time=1.325 calls=1
- Trigger for constraint usage_events_service_id_fkey: time=1.230 calls=1
- Execution Time: 5.455 ms
+ Planning Time: 0.061 ms
+ Trigger for constraint usage_events_subscription_id_fkey: time=0.766 calls=1
+ Trigger for constraint usage_events_service_id_fkey: time=0.459 calls=1
+ Execution Time: 1.619 ms
 (10 rows)
 
 ROLLBACK

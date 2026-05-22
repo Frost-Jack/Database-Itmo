@@ -1,18 +1,19 @@
-                                                               QUERY PLAN                                                               
-----------------------------------------------------------------------------------------------------------------------------------------
- Sort  (cost=13.86..13.88 rows=6 width=44) (actual time=0.033..0.034 rows=0 loops=1)
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=8.00..8.01 rows=2 width=44) (actual time=0.130..0.141 rows=365 loops=1)
    Sort Key: day
-   Sort Method: quicksort  Memory: 25kB
-   Buffers: shared hit=5
-   ->  Bitmap Heap Scan on mv_daily_revenue  (cost=4.23..13.78 rows=6 width=44) (actual time=0.007..0.007 rows=0 loops=1)
+   Sort Method: quicksort  Memory: 42kB
+   Buffers: shared hit=6 read=1
+   ->  Bitmap Heap Scan on mv_daily_revenue  (cost=4.18..7.99 rows=2 width=44) (actual time=0.032..0.052 rows=365 loops=1)
          Recheck Cond: ((day >= ((now() - '365 days'::interval))::date) AND (day <= (now())::date))
-         Buffers: shared hit=2
-         ->  Bitmap Index Scan on mv_daily_revenue_day_uidx  (cost=0.00..4.22 rows=6 width=0) (actual time=0.003..0.003 rows=0 loops=1)
+         Heap Blocks: exact=3
+         Buffers: shared hit=3 read=1
+         ->  Bitmap Index Scan on mv_daily_revenue_day_uidx  (cost=0.00..4.18 rows=2 width=0) (actual time=0.022..0.022 rows=365 loops=1)
                Index Cond: ((day >= ((now() - '365 days'::interval))::date) AND (day <= (now())::date))
-               Buffers: shared hit=2
+               Buffers: shared read=1
  Planning:
    Buffers: shared hit=80 read=1
- Planning Time: 1.551 ms
- Execution Time: 0.075 ms
-(14 rows)
+ Planning Time: 0.516 ms
+ Execution Time: 0.199 ms
+(15 rows)
 
